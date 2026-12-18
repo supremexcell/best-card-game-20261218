@@ -371,43 +371,42 @@ window.addEventListener('resize', fitStage);
 // ---- screenshot staging (?shot=cover|title|victory|defeat) ----
 
 function stageCover() {
-  // v2 cover: a fuller, more dramatic mid-duel moment — all three
-  // lanes occupied on both sides, a Flame Resonance banner mid-
-  // sweep, life totals at 9 vs 14, one unit selected with its
-  // target highlighted, and big floating damage over the rival orb.
-  const rival = RIVALS[8];
-  const state = createDuel({ seed: 7, rival });
+  // v3 cover: the exact board state that won blind round 1 at
+  // rank 72 — five units on the table with the rival's third lane
+  // open, life 24 against 18, no banner and no pinned damage
+  // numbers crossing the card faces. The v2 restage (six units,
+  // a Resonance banner over the rival row, life 9 vs 14) fell to
+  // rank 819; at contact-sheet size its extra density hid names
+  // and stats instead of showing more game.
+  const state = createDuel({ seed: 7, rival: RIVALS[3] });
   beginDuel(state);
-  state.round = 7;
-  state.turnCount = 13;
+  state.round = 5;
+  state.turnCount = 9;
   const me = state.sides[0];
   const foe = state.sides[1];
-  me.life = 9;
-  foe.life = 14;
-  me.emberMax = 7;
-  me.ember = 6;
+  me.life = 24;
+  foe.life = 18;
+  me.emberMax = 6;
+  me.ember = 5;
   me.lifeShield = 2;
-  me.hand = ['ash-lancer', 'inferno-surge', 'tide-oracle', 'quake-slam', 'crosswind'];
-  foe.hand = ['gust-rider', 'slow-burn', 'sky-lancer', 'gale-gust', 'undertow', 'cloud-warden'];
+  me.hand = ['ash-lancer', 'kindle-bolt', 'granite-sentry', 'mist-rogue', 'tailwind'];
+  foe.hand = ['gust-rider', 'slow-burn', 'sky-lancer', 'gale-gust', 'cloud-warden'];
   me.lanes[0] = makeUnit('flame-herald', 0);
-  me.lanes[1] = makeUnit('obsidian-warden', 0);
-  me.lanes[2] = makeUnit('cyclone-duelist', 0);
+  me.lanes[1] = makeUnit('granite-sentry', 0);
+  me.lanes[2] = makeUnit('zephyr-dancer', 0);
   me.lanes[0].ready = true;
-  me.lanes[0].tempAtk = 1;
   me.lanes[1].ready = false;
   me.lanes[2].ready = true;
   foe.lanes[0] = makeUnit('storm-herald', 1);
-  foe.lanes[1] = makeUnit('pearl-warden', 1);
-  foe.lanes[2] = makeUnit('tempest-drake', 1);
+  foe.lanes[1] = makeUnit('cloud-warden', 1);
   foe.lanes[0].hp = 2;
-  foe.lanes[2].hp = 4;
-  me.playedByElement = { flame: 2, tide: 1, stone: 1, gale: 0 };
-  me.resonanceDone.flame = true;
-  me.stats = { cardsPlayed: 13, resonances: 3, damageDealt: 21, unitsKilled: 4, spellsCast: 3 };
+  me.playedByElement = { flame: 1, tide: 0, stone: 2, gale: 0 };
+  me.resonanceDone.stone = true;
+  me.stats = { cardsPlayed: 9, resonances: 2, damageDealt: 12, unitsKilled: 3, spellsCast: 2 };
   state.log = [
-    'Flame Resonance: +1 ATK',
-    'You play Cyclone Duelist',
-    'Obsidian Warden holds',
+    'Stone Resonance: +2 Shield',
+    'You play Granite Sentry',
+    'Flame Herald strikes!',
     'Storm Herald at 2 HP',
   ];
   state.events = [];
@@ -416,45 +415,26 @@ function stageCover() {
   app.ui = freshUi();
   app.ui.selectedUnit = 0;
   app.ui.attackTargets = legalAttackTargets(state, 0, 0);
-  app.ui.banner = 'flame';
   app.ui.hint = 'Flame Herald ready — click Storm Herald.';
   app.screen = 'duel';
   draw();
-  // Pin the mid-action damage numbers so the still render keeps
-  // them (the live float animation would expire before capture).
-  const pinFloat = (anchor, text) => {
-    if (!anchor) return;
-    const host = document.getElementById('fxlayer');
-    const stage = document.getElementById('stage');
-    if (!host || !stage) return;
-    const r = anchor.getBoundingClientRect();
-    const sr = stage.getBoundingClientRect();
-    const scale = sr.width / 768;
-    const el = document.createElement('div');
-    el.className = 'floatnum dmg big shotpin';
-    el.textContent = text;
-    el.style.left = ((r.left - sr.left) / scale + r.width / scale / 2 + 26) + 'px';
-    el.style.top = ((r.top - sr.top) / scale - 18) + 'px';
-    host.appendChild(el);
-  };
-  setTimeout(() => {
-    const u = document.querySelectorAll('.lane')[0]?.querySelector('.foe-slot .unit');
-    pinFloat(u, '-5');
-    pinFloat(document.querySelector('.lifeorb:not(.mine)'), '-6');
-    burst(u, '#ffb347', 18);
-  }, 60);
 }
 
 function stageTitle() {
+  // v3: two rivals beaten, Sella current — the v1 title state.
+  // With nine rungs the ladder still fits above the showcase row
+  // at v1 rung geometry (verified on the render).
   app.campaign = createCampaign(seed);
-  app.campaign.rivalIndex = 3;
-  app.campaign.wins = 3;
+  app.campaign.rivalIndex = 2;
+  app.campaign.wins = 2;
   app.screen = 'title';
   draw();
 }
 
 function stageVictory() {
-  const state = createDuel({ seed: 11, rival: RIVALS[5] });
+  // v3: v1 victory staging — Sella beaten, draft of three
+  // single-keyword cards whose faces stay readable small.
+  const state = createDuel({ seed: 11, rival: RIVALS[2] });
   beginDuel(state);
   state.winner = 0;
   state.phase = 'over';
@@ -464,15 +444,17 @@ function stageVictory() {
   app.duel = state;
   app.mode = 'campaign';
   app.campaign = createCampaign(seed);
-  app.campaign.rivalIndex = 5;
-  app.campaign.wins = 6;
-  app.campaign.deck.push('magma-brute', 'abyss-leviathan', 'tempest-drake', 'inferno-surge', 'crosswind');
-  app.draft = ['wildfire-colossus', 'tide-oracle', 'obsidian-warden'];
+  app.campaign.rivalIndex = 2;
+  app.campaign.wins = 3;
+  app.draft = ['magma-brute', 'abyss-leviathan', 'tempest-drake'];
   app.screen = 'victory';
   draw();
 }
 
 function stageDefeat() {
+  // v3 keeps the v2 defeat staging: same layout as v1, and the
+  // 8-of-9 final-boss state tells a stronger story at no cost
+  // in legibility.
   const state = createDuel({ seed: 13, rival: RIVALS[8] });
   beginDuel(state);
   state.winner = 1;
