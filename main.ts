@@ -6,7 +6,7 @@
 // own URL, never from the working directory, and the output
 // directory itself is never deleted — only created and filled.
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
@@ -34,7 +34,10 @@ if (existsSync(shotsSource)) {
 try {
   const dossier = buildDossier(outputDir, caps);
   writeFileSync(join(outputDir, 'dossier.json'), dossier);
-  console.log('EMBERFALL DUELS: dossier.json written (' + dossier.length + ' bytes).');
+  // Report what was handed in alongside the dossier size, so a local
+  // run shows at a glance that the screenshots actually copied over.
+  const shotCount = readdirSync(join(outputDir, 'screenshots')).length;
+  console.log('EMBERFALL DUELS: dossier.json written (' + dossier.length + ' bytes, ' + shotCount + ' screenshots).');
 } catch (err) {
   if (err instanceof DossierError) {
     console.error('EMBERFALL DUELS: buildDossier refused this entry: ' + err.message);
