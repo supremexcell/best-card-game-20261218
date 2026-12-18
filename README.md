@@ -10,6 +10,11 @@ Forty-eight cards across four elements — Flame, Tide, Stone and
 Gale — fight over three lanes, and chaining two cards of one
 element in a turn ignites a Resonance combo.
 
+v3 restores the original card-table presentation — plain keyword
+text on each card face, the five-unit cover board — after a
+denser redesign read worse at thumbnail size, and keeps all 48
+cards, nine rivals and the Card Gallery.
+
 ## How it plays
 
 - **Three lanes, 30 life.** A unit fights the unit across its lane,
