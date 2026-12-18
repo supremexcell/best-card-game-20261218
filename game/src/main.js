@@ -13,7 +13,7 @@ import {
 import { makeRng, seedFromQuery } from './random.js';
 import {
   renderTitle, renderQuickPick, renderHowTo, renderDuel, renderVictory,
-  renderDefeat, renderGallery, floatNumber, burst, flashHit, addTrauma,
+  renderDefeat, floatNumber, burst, flashHit, addTrauma,
 } from './render.js';
 import * as sfx from './audio.js';
 
@@ -54,15 +54,6 @@ function el(id) { return document.getElementById(id); }
 
 function fitStage() {
   const stage = el('stage');
-  if (shot) {
-    // Screenshot staging: pin the stage to the top-left at the exact
-    // width scale so a headless capture crops cleanly to the stage.
-    stage.style.left = '0';
-    stage.style.top = '0';
-    stage.style.transformOrigin = '0 0';
-    stage.style.transform = 'scale(' + (window.innerWidth / 768) + ')';
-    return;
-  }
   const scale = Math.min(window.innerWidth / 768, window.innerHeight / 480);
   stage.style.transform = 'translate(-50%,-50%) scale(' + scale + ')';
 }
@@ -71,7 +62,6 @@ function draw() {
   const host = el('app');
   if (app.screen === 'title') host.innerHTML = renderTitle(app.campaign, !!loadSave());
   else if (app.screen === 'quick') host.innerHTML = renderQuickPick(app.quickRival, app.quickDiff);
-  else if (app.screen === 'gallery') host.innerHTML = renderGallery();
   else if (app.screen === 'howto') host.innerHTML = renderHowTo();
   else if (app.screen === 'duel') host.innerHTML = renderDuel(app.duel, app.ui);
   else if (app.screen === 'victory') host.innerHTML = renderVictory(app.duel, app.draft, app.campaign, app.mode);
@@ -264,7 +254,6 @@ function onAction(action, dataset) {
   if (action === 'campaign') startCampaign(true);
   else if (action === 'continue') { app.campaign = loadSave() || createCampaign(seed); startCampaign(false); }
   else if (action === 'quick') { app.screen = 'quick'; draw(); }
-  else if (action === 'gallery') { app.screen = 'gallery'; draw(); }
   else if (action === 'howto') { app.screen = 'howto'; draw(); }
   else if (action === 'title') { clearTimeout(app.aiTimer); app.screen = 'title'; draw(); }
   else if (action === 'pick-rival') { app.quickRival = parseInt(dataset.index, 10); draw(); }
@@ -371,14 +360,8 @@ window.addEventListener('resize', fitStage);
 // ---- screenshot staging (?shot=cover|title|victory|defeat) ----
 
 function stageCover() {
-  // v3 cover: the exact board state that won blind round 1 at
-  // rank 72 — five units on the table with the rival's third lane
-  // open, life 24 against 18, no banner and no pinned damage
-  // numbers crossing the card faces. The v2 restage (six units,
-  // a Resonance banner over the rival row, life 9 vs 14) fell to
-  // rank 819; at contact-sheet size its extra density hid names
-  // and stats instead of showing more game.
-  const state = createDuel({ seed: 7, rival: RIVALS[3] });
+  const rival = RIVALS[3];
+  const state = createDuel({ seed: 7, rival });
   beginDuel(state);
   state.round = 5;
   state.turnCount = 9;
@@ -418,12 +401,13 @@ function stageCover() {
   app.ui.hint = 'Flame Herald ready — click Storm Herald.';
   app.screen = 'duel';
   draw();
+  setTimeout(() => {
+    const u = document.querySelectorAll('.lane')[0]?.querySelector('.foe-slot .unit');
+    floatNumber(u, '-2', 'dmg');
+  }, 60);
 }
 
 function stageTitle() {
-  // v3: two rivals beaten, Sella current — the v1 title state.
-  // With nine rungs the ladder still fits above the showcase row
-  // at v1 rung geometry (verified on the render).
   app.campaign = createCampaign(seed);
   app.campaign.rivalIndex = 2;
   app.campaign.wins = 2;
@@ -432,8 +416,6 @@ function stageTitle() {
 }
 
 function stageVictory() {
-  // v3: v1 victory staging — Sella beaten, draft of three
-  // single-keyword cards whose faces stay readable small.
   const state = createDuel({ seed: 11, rival: RIVALS[2] });
   beginDuel(state);
   state.winner = 0;
@@ -452,22 +434,19 @@ function stageVictory() {
 }
 
 function stageDefeat() {
-  // v3 keeps the v2 defeat staging: same layout as v1, and the
-  // 8-of-9 final-boss state tells a stronger story at no cost
-  // in legibility.
-  const state = createDuel({ seed: 13, rival: RIVALS[8] });
+  const state = createDuel({ seed: 13, rival: RIVALS[4] });
   beginDuel(state);
   state.winner = 1;
   state.phase = 'over';
-  state.turnCount = 31;
+  state.turnCount = 27;
   state.sides[0].life = 0;
-  state.sides[0].stats = { cardsPlayed: 19, resonances: 4, damageDealt: 27, unitsKilled: 6, spellsCast: 6 };
+  state.sides[0].stats = { cardsPlayed: 16, resonances: 2, damageDealt: 22, unitsKilled: 4, spellsCast: 5 };
   app.duel = state;
   app.mode = 'campaign';
   app.campaign = createCampaign(seed);
-  app.campaign.rivalIndex = 8;
-  app.campaign.wins = 8;
-  app.campaign.bestResonance = 4;
+  app.campaign.rivalIndex = 4;
+  app.campaign.wins = 4;
+  app.campaign.bestResonance = 3;
   app.screen = 'defeat';
   draw();
 }
