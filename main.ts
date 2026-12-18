@@ -36,8 +36,22 @@ try {
   writeFileSync(join(outputDir, 'dossier.json'), dossier);
   // Report what was handed in alongside the dossier size, so a local
   // run shows at a glance that the screenshots actually copied over.
-  const shotCount = readdirSync(join(outputDir, 'screenshots')).length;
-  console.log('EMBERFALL DUELS: dossier.json written (' + dossier.length + ' bytes, ' + shotCount + ' screenshots).');
+  // The dossier text carries the full game sources, including the
+  // 48-card gallery and nine-rival ladder in game/src/gallery.js;
+  // measure its UTF-8 size against the 163,840-byte cap and confirm
+  // the gallery roster survived into the handed-in text.
+  const shotFiles = readdirSync(join(outputDir, 'screenshots')).sort();
+  const parsed = JSON.parse(new TextDecoder().decode(dossier)) as { text?: string; images?: unknown[] };
+  const textBytes = Buffer.byteLength(parsed.text ?? '', 'utf8');
+  const galleryCards = (parsed.text?.match(/'wildfire-colossus'|'tide-oracle'|'obsidian-warden'|'cyclone-duelist'|'inferno-surge'|'undertow'|'quake-slam'|'crosswind'/g) ?? []).length;
+  const bossPresent = (parsed.text ?? '').includes('Aurelia Voss');
+  const expectedShots = ['1-cover.jpg', '2-title.jpg', '3-victory.jpg', '4-defeat.jpg'];
+  const missingShots = expectedShots.filter((name) => !shotFiles.includes(name));
+  console.log('EMBERFALL DUELS: dossier.json written (' + dossier.length + ' bytes, ' + shotFiles.length + ' screenshots).');
+  console.log('EMBERFALL DUELS: dossier text ' + textBytes + ' bytes (cap 163840), v2 gallery cards referenced ' + galleryCards + ', final boss in text: ' + bossPresent + '.');
+  console.log('EMBERFALL DUELS: screenshots [' + shotFiles.join(', ') + ']' + (missingShots.length ? ' — MISSING: ' + missingShots.join(', ') : ' — full set present.'));
+  if (textBytes > caps.text_max_bytes) console.error('EMBERFALL DUELS: dossier text is over the cap; trim game sources before submitting.');
+  if (missingShots.length) console.error('EMBERFALL DUELS: expected cover/title/victory/defeat screenshots; retake the missing shots before submitting.');
 } catch (err) {
   if (err instanceof DossierError) {
     console.error('EMBERFALL DUELS: buildDossier refused this entry: ' + err.message);
