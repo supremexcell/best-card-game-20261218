@@ -17,6 +17,7 @@ import {
   stateDigest, drawCard, LIFE_START, EMBER_CAP,
 } from './game/src/duel.js';
 import { makeRng } from './game/src/random.js';
+import { cardHTML, unitHTML, renderTitle } from './game/src/render.js';
 
 let pass = 0;
 let fail = 0;
@@ -494,6 +495,56 @@ function aiVsAi(seed, tierA, tierB, rivalIndex) {
   ok(RIVAL_LADDER.every((r) => r.passiveText && r.taunt), 'every ladder rival lists a passive and a taunt');
   const sum = gallerySummary();
   ok(sum.totalCards === 48 && sum.units === 32 && sum.spells === 16 && sum.rivals === 9, 'gallery summary counts match the pool');
+}
+
+// ---- v3 visual surface: plain keyword text, v1 cover state ----
+// v3 restored the v1 card face after the v2 chip redesign fell
+// from blind rank 72 to 819. These checks pin the restored
+// surface: keywords as plain type-line text (no 7px chips), the
+// v1 showcase faces on the title screen, and the exact cover
+// board state (life 24/18, score 396, Storm Herald targetable).
+{
+  const dual = cardHTML(CARD_BY_ID['obsidian-warden'], {});
+  ok(dual.includes('Stone Unit — Guard · Shield'), 'dual-keyword card shows plain type-line keywords');
+  ok(!dual.includes('kwchip'), 'card face carries no keyword chips');
+  const single = cardHTML(CARD_BY_ID['flame-herald'], {});
+  ok(single.includes('Flame Unit — Lifedrain'), 'single-keyword card shows its keyword on the type line');
+  const spell = cardHTML(CARD_BY_ID['kindle-bolt'], {});
+  ok(spell.includes('Flame Spell') && spell.includes('SPELL'), 'spell face shows element, type and SPELL tag');
+  const unit = unitHTML(makeUnit('granite-sentry', 0), {});
+  ok(unit.includes('Guard · Shield') && !unit.includes('kwchip'), 'table unit shows plain keyword text, no chips');
+  const title = renderTitle(null, false);
+  ok(title.includes('Flame Herald') && title.includes('Tempest Drake'), 'title showcase uses the v1 faces');
+  ok(title.includes('9 RIVALS') && title.includes('Card Gallery'), 'title still advertises 9 rivals and the gallery');
+  const cover = createDuel({ seed: 7, rival: RIVALS[3] });
+  beginDuel(cover);
+  cover.round = 5;
+  cover.turnCount = 9;
+  const me = cover.sides[0];
+  const foe = cover.sides[1];
+  me.life = 24;
+  foe.life = 18;
+  me.emberMax = 6;
+  me.ember = 5;
+  me.lifeShield = 2;
+  me.hand = ['ash-lancer', 'kindle-bolt', 'granite-sentry', 'mist-rogue', 'tailwind'];
+  foe.hand = ['gust-rider', 'slow-burn', 'sky-lancer', 'gale-gust', 'cloud-warden'];
+  me.lanes[0] = makeUnit('flame-herald', 0);
+  me.lanes[1] = makeUnit('granite-sentry', 0);
+  me.lanes[2] = makeUnit('zephyr-dancer', 0);
+  me.lanes[0].ready = true;
+  me.lanes[1].ready = false;
+  me.lanes[2].ready = true;
+  foe.lanes[0] = makeUnit('storm-herald', 1);
+  foe.lanes[1] = makeUnit('cloud-warden', 1);
+  foe.lanes[0].hp = 2;
+  me.playedByElement = { flame: 1, tide: 0, stone: 2, gale: 0 };
+  me.resonanceDone.stone = true;
+  me.stats = { cardsPlayed: 9, resonances: 2, damageDealt: 12, unitsKilled: 3, spellsCast: 2 };
+  ok(runningScore(cover, 0) === 396, 'cover state scores 396 like the v1 cover');
+  const targets = legalAttackTargets(cover, 0, 0);
+  ok(targets.length === 1 && targets[0].side === 1 && targets[0].lane === 0, 'cover Flame Herald targets Storm Herald in lane 1');
+  ok(foe.lanes[2] === null && me.hand.length === 5 && foe.hand.length === 5, 'cover keeps the rival third lane open with 5-card hands');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
