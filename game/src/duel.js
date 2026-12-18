@@ -1,10 +1,9 @@
 // duel.js — the EMBERFALL DUELS engine. DOM-free and deterministic:
 // decks, Ember curve, three-lane combat with Guard intercepts,
-// keywords, twelve spell effects, Resonance combos, fatigue,
-// mulligan, a heuristic AI in three tiers, campaign draft and
-// score. Every random choice flows through state.rng (mulberry32),
-// so the same seed plus the same inputs always produces the same
-// duel.
+// keywords, ten spell effects, Resonance combos, fatigue, mulligan,
+// a heuristic AI in three tiers, campaign draft and score. Every
+// random choice flows through state.rng (mulberry32), so the same
+// seed plus the same inputs always produces the same duel.
 
 import { makeRng } from './random.js';
 import { CARDS, CARD_BY_ID, RIVALS, STARTER_DECK, buildDeckFromWeights } from './cards.js';
@@ -168,15 +167,6 @@ export function startTurn(state, side) {
   if (side === 1 && state.rival.passive === 'healPerRound' && s.life > 0) {
     s.life = Math.min(LIFE_START, s.life + 1);
   }
-  if (side === 1 && state.rival.passive === 'kindleAura') {
-    const foe = state.sides[0];
-    const lane = foe.lanes.findIndex((u) => u !== null);
-    if (lane >= 0) {
-      const burnedName = CARD_BY_ID[foe.lanes[lane].cardId].name;
-      damageUnit(state, 0, lane, 1, 'kindleAura', 1);
-      logLine(state, 'The First Ember kindles: ' + burnedName + ' takes 1 burn damage.');
-    }
-  }
   if (state.firstTurnDone) drawCard(state, side);
   else state.firstTurnDone = true;
   checkWinner(state);
@@ -313,17 +303,6 @@ export function playSpell(state, side, handIndex, target) {
   } else if (card.effect === 'sweep') {
     for (let lane = 0; lane < LANES; lane++) if (foe.lanes[lane]) damageUnit(state, 1 - side, lane, card.amt, card.id, side);
     logLine(state, who + card.name + '. Embers fall on the rival line.');
-  } else if (card.effect === 'return') {
-    const owner = state.sides[target.side];
-    const u = owner.lanes[target.lane];
-    owner.lanes[target.lane] = null;
-    if (owner.hand.length >= HAND_MAX) owner.discard.push(u.cardId);
-    else owner.hand.push(u.cardId);
-    state.events.push({ type: 'unitReturn', side: target.side, lane: target.lane, cardId: u.cardId });
-    logLine(state, who + card.name + '. ' + CARD_BY_ID[u.cardId].name + ' washes back to hand.');
-  } else if (card.effect === 'rally') {
-    for (const u of s.lanes) if (u) u.tempAtk += card.amt;
-    logLine(state, who + card.name + '. The whole line leans in: +' + card.amt + ' ATK this turn.');
   }
   notePlay(state, side, card);
   checkWinner(state);
@@ -537,10 +516,9 @@ function scorePlay(state, side, handIndex, tier) {
     const strongestOwn = strongestUnit(state, side);
     if (card.effect === 'damage' || card.effect === 'drain') {
       const killable = strongestFoe && card.amt >= foe.lanes[strongestFoe.lane].hp + foe.lanes[strongestFoe.lane].shield;
-      if (card.target !== 'unit' && foe.life + foe.lifeShield <= card.amt) { score = 100; target = { life: 1 - side }; }
+      if (foe.life + foe.lifeShield <= card.amt) { score = 100; target = { life: 1 - side }; }
       else if (killable) { score = 6 + unitValue(foe.lanes[strongestFoe.lane]) * 0.3; target = { side: 1 - side, lane: strongestFoe.lane }; }
       else if (strongestFoe) { score = 3.4; target = { side: 1 - side, lane: strongestFoe.lane }; }
-      else if (card.target === 'unit') return null;
       else { score = 2.4; target = { life: 1 - side }; }
       if (card.effect === 'drain' && s.life <= 16) score += 2;
     } else if (card.effect === 'heal') {
@@ -568,15 +546,6 @@ function scorePlay(state, side, handIndex, tier) {
       const n = foe.lanes.filter(Boolean).length;
       const kills = foe.lanes.filter((u) => u && u.hp + u.shield <= card.amt).length;
       score = n === 0 ? 0.1 : 2 + n * 1.4 + kills * 2;
-    } else if (card.effect === 'return') {
-      if (!strongestFoe) return null;
-      const u = foe.lanes[strongestFoe.lane];
-      score = 2.6 + unitValue(u) * 0.35 + (u.kw.includes('guard') ? 1.4 : 0);
-      target = { side: 1 - side, lane: strongestFoe.lane };
-    } else if (card.effect === 'rally') {
-      const ready = s.lanes.filter((u) => u && u.ready).length;
-      const n = s.lanes.filter(Boolean).length;
-      score = n === 0 ? 0.1 : 1.8 + ready * 1.5 + n * 0.4;
     }
   }
   if (tier >= 3 && s.playedByElement[card.el] === 1 && !s.resonanceDone[card.el]) score += 2.4;
