@@ -1,10 +1,14 @@
 // playtest.mjs — headless verification for EMBERFALL DUELS.
 // Drives the DOM-free engine through every keyword, every spell
-// effect, all four Resonances, Guard intercepts, fatigue, mulligan,
-// AI-vs-AI duels to a win and a loss, draft, campaign save/load and
+// effect (including the v2 return and rally effects and the eight
+// new cards), all four Resonances, Guard intercepts, fatigue,
+// mulligan, AI-vs-AI duels to a win and a loss across all nine
+// rivals, the final-boss kindleAura passive, draft, the full
+// nine-rival campaign, save/load, the card gallery roster and
 // determinism. Run: node playtest.mjs
 
 import { CARDS, CARD_BY_ID, SPELL_EFFECTS, RIVALS, STARTER_DECK } from './game/src/cards.js';
+import { CARD_GALLERY, RIVAL_LADDER, FLAVOR, gallerySummary } from './game/src/gallery.js';
 import {
   createDuel, beginDuel, mulligan, playUnit, playSpell, attack, endTurn,
   aiTakeTurn, aiStep, legalAttackTargets, lethalDamage, makeUnit,
@@ -41,18 +45,27 @@ function place(state, side, lane, cardId, ready) {
 }
 
 // ---- card pool ----
-ok(CARDS.length >= 36, 'pool has at least 36 cards (' + CARDS.length + ')');
+ok(CARDS.length === 48, 'pool has exactly 48 cards (' + CARDS.length + ')');
+ok(CARDS.filter((c) => c.type === 'unit').length === 32, '32 units in the pool');
+ok(CARDS.filter((c) => c.type === 'spell').length === 16, '16 spells in the pool');
 ok(new Set(CARDS.map((c) => c.id)).size === CARDS.length, 'card ids are distinct');
 ok(new Set(CARDS.map((c) => c.el)).size === 4, 'four elements present');
 for (const el of ['flame', 'tide', 'stone', 'gale']) {
-  ok(CARDS.filter((c) => c.el === el).length >= 8, el + ' has at least 8 cards');
+  ok(CARDS.filter((c) => c.el === el).length === 12, el + ' has exactly 12 cards');
+  ok(CARDS.filter((c) => c.el === el && c.type === 'unit').length === 8, el + ' has 8 units');
+  ok(CARDS.filter((c) => c.el === el && c.type === 'spell').length === 4, el + ' has 4 spells');
 }
-ok(SPELL_EFFECTS.length >= 8, 'at least 8 distinct spell effects (' + SPELL_EFFECTS.join(',') + ')');
+ok(SPELL_EFFECTS.length === 12, 'twelve distinct spell effects (' + SPELL_EFFECTS.join(',') + ')');
+ok(SPELL_EFFECTS.includes('return') && SPELL_EFFECTS.includes('rally'), 'v2 effects return and rally present');
 for (const kw of ['guard', 'swift', 'pierce', 'lifedrain', 'thorns', 'shield']) {
   ok(CARDS.some((c) => c.kw.includes(kw)), 'keyword present: ' + kw);
 }
-ok(RIVALS.length === 8, 'eight rivals');
-ok(new Set(RIVALS.map((r) => r.passive)).size === 8, 'eight distinct rival passives');
+for (const id of ['wildfire-colossus', 'inferno-surge', 'tide-oracle', 'undertow', 'obsidian-warden', 'quake-slam', 'cyclone-duelist', 'crosswind']) {
+  ok(!!CARD_BY_ID[id], 'v2 card present: ' + id);
+}
+ok(RIVALS.length === 9, 'nine rivals');
+ok(new Set(RIVALS.map((r) => r.passive)).size === 9, 'nine distinct rival passives');
+ok(RIVALS[8].passive === 'kindleAura' && RIVALS[8].tier === 3, 'final boss Aurelia Voss with kindleAura at Master tier');
 ok(STARTER_DECK.length === 24, 'starter deck is 24 cards');
 ok(CARDS.every((c) => c.cost >= 1 && c.cost <= 6), 'all costs within 1..6');
 
@@ -183,6 +196,75 @@ ok(CARDS.every((c) => c.cost >= 1 && c.cost <= 6), 'all costs within 1..6');
   ok(state.sides[0].stats.spellsCast === 11, 'eleven spells counted');
 }
 
+// ---- v2 cards: eight new cards, two new effects ----
+{
+  const state = freshDuel(29, 8);
+  give(state, 0, ['wildfire-colossus', 'tide-oracle', 'obsidian-warden', 'cyclone-duelist']);
+  rich(state, 0);
+  ok(playUnit(state, 0, 0, 0) === true, 'Wildfire Colossus plays');
+  ok(state.sides[0].lanes[0].atk === 7 && state.sides[0].lanes[0].kw.includes('pierce') && state.sides[0].lanes[0].kw.includes('thorns'), 'Colossus is 7 ATK with Pierce and Thorns');
+  rich(state, 0);
+  ok(playUnit(state, 0, 0, 1) === true, 'Tide Oracle plays');
+  ok(state.sides[0].lanes[1].shield === 2 && state.sides[0].lanes[1].kw.includes('lifedrain'), 'Tide Oracle enters with Shield 2 and Lifedrain');
+  rich(state, 0);
+  ok(playUnit(state, 0, 0, 2) === true, 'Obsidian Warden plays');
+  ok(state.sides[0].lanes[2].hp === 7 && state.sides[0].lanes[2].kw.includes('guard') && state.sides[0].lanes[2].shield === 2, 'Obsidian Warden is a 7-HP Guard with Shield 2');
+  state.sides[0].lanes[2] = null;
+  rich(state, 0);
+  ok(playUnit(state, 0, 0, 2) === true, 'Cyclone Duelist plays');
+  ok(state.sides[0].lanes[2].ready === true && state.sides[0].lanes[2].kw.includes('lifedrain'), 'Cyclone Duelist is Swift with Lifedrain');
+  state.sides[0].life = 20;
+  attack(state, 0, 2);
+  ok(state.sides[0].life === 23, 'Cyclone Duelist Lifedrain heals 3 on an open lane');
+}
+{
+  const state = freshDuel(31, 8);
+  give(state, 0, ['inferno-surge', 'undertow', 'quake-slam', 'crosswind']);
+  rich(state, 0);
+  place(state, 1, 0, 'magma-brute');
+  place(state, 1, 1, 'cinder-hound');
+  place(state, 1, 2, 'granite-sentry');
+  place(state, 0, 0, 'mist-rogue');
+  place(state, 0, 1, 'pebble-golem');
+  ok(playSpell(state, 0, 0, null) === true, 'Inferno Surge casts');
+  ok(state.sides[1].lanes[1] === null, 'Inferno Surge sweeps 3: the 2-HP unit falls');
+  ok(state.sides[1].lanes[0].hp === 2, 'Inferno Surge leaves the Brute at 2 HP');
+  ok(state.sides[1].lanes[2].hp === 5 && state.sides[1].lanes[2].shield === 0, 'Inferno Surge spends the Sentry Shield first (6 HP, 3 damage, 2 absorbed)');
+  ok(playSpell(state, 0, 0, { side: 1, lane: 2 }) === true, 'Undertow casts');
+  ok(state.sides[1].lanes[2] === null && state.sides[1].hand.includes('granite-sentry'), 'Undertow returns the unit to its owner hand');
+  rich(state, 0);
+  ok(playSpell(state, 0, 0, { life: 1 }) === false, 'Quake Slam refuses a life target (unit-only)');
+  ok(playSpell(state, 0, 0, { side: 1, lane: 0 }) === true, 'Quake Slam casts');
+  ok(state.sides[1].lanes[0] === null, 'Quake Slam deals 4 to a unit and fells the Brute');
+  ok(playSpell(state, 0, 0, null) === true, 'Crosswind casts');
+  ok(state.sides[0].lanes[0].tempAtk === 1 && state.sides[0].lanes[1].tempAtk === 1, 'Crosswind rallies the whole line for +1 ATK');
+  endTurn(state);
+  ok(state.sides[0].lanes[0].tempAtk === 0, 'rally ATK fades at end of turn');
+}
+{
+  // Undertow into a full hand discards instead of overflowing.
+  const state = freshDuel(37, 8);
+  give(state, 0, ['undertow']);
+  rich(state, 0);
+  place(state, 1, 0, 'magma-brute');
+  state.sides[1].hand = ['cinder-hound', 'cinder-hound', 'cinder-hound', 'cinder-hound', 'cinder-hound', 'cinder-hound', 'cinder-hound'];
+  ok(playSpell(state, 0, 0, { side: 1, lane: 0 }) === true, 'Undertow casts into a full hand');
+  ok(state.sides[1].hand.length === 7 && state.sides[1].discard.includes('magma-brute'), 'returned unit is discarded when the hand is full');
+}
+{
+  // AI handles the new cards without crashing and uses return/rally.
+  const state = freshDuel(41, 8);
+  give(state, 1, ['undertow', 'crosswind', 'quake-slam', 'inferno-surge']);
+  rich(state, 1);
+  place(state, 0, 0, 'magma-brute');
+  place(state, 1, 1, 'storm-herald');
+  state.active = 1;
+  let threw = false;
+  try { aiTakeTurn(state, 1, 3); } catch (e) { threw = true; }
+  ok(!threw, 'Master AI turn with all four v2 spells does not crash');
+  ok(state.sides[0].lanes[0] === null || state.sides[0].hand.includes('magma-brute') || state.sides[0].lanes[0].hp < 5, 'AI spends a v2 spell on the high-value Brute');
+}
+
 // ---- burn ticks, fatigue, hand cap ----
 {
   const state = freshDuel(13);
@@ -300,8 +382,8 @@ function aiVsAi(seed, tierA, tierB, rivalIndex) {
   ok(win.turnCount > 4, 'duel lasts several turns (' + win.turnCount + ')');
   let sawWin = win.winner === 0;
   let sawLoss = win.winner === 1;
-  for (const seed of [7, 31, 55, 77, 123, 2024]) {
-    const s = aiVsAi(seed, 2, 2, seed % 8);
+  for (const seed of [2, 5, 7, 31, 55, 77, 123, 2024]) {
+    const s = aiVsAi(seed, 2, 2, seed % 9);
     ok(s.winner !== null, 'AI-vs-AI seed ' + seed + ' finishes (winner side ' + s.winner + ', turns ' + s.turnCount + ')');
     if (s.winner === 0) sawWin = true;
     if (s.winner === 1) sawLoss = true;
@@ -310,6 +392,12 @@ function aiVsAi(seed, tierA, tierB, rivalIndex) {
   ok(sawLoss, 'AI-vs-AI produced a player-side loss');
   const hard = aiVsAi(99, 1, 3, 7);
   ok(hard.winner !== null, 'Novice-vs-Master duel finishes');
+  for (const seed of [3, 17, 88]) {
+    const boss = aiVsAi(seed, 2, 3, 8);
+    ok(boss.winner !== null, 'AI-vs-AI vs final boss seed ' + seed + ' finishes (winner side ' + boss.winner + ', turns ' + boss.turnCount + ')');
+  }
+  const bossWin = aiVsAi(5150, 3, 1, 8);
+  ok(bossWin.winner !== null, 'Master-vs-Novice boss duel finishes');
 }
 
 // ---- determinism ----
@@ -342,6 +430,16 @@ function aiVsAi(seed, tierA, tierB, rivalIndex) {
   s8.active = 1;
   playUnit(s8, 1, 0, 0);
   ok(s8.sides[1].lanes[0].atk === 4, 'passive atkPlus: rival unit enters +1 ATK');
+  const s9 = freshDuel(3, 8);
+  const victim = place(s9, 0, 1, 'magma-brute');
+  const bystander = place(s9, 0, 2, 'cinder-hound');
+  endTurn(s9);
+  ok(victim.hp === 4, 'passive kindleAura: first player unit takes 1 burn damage at boss turn start');
+  ok(bystander.hp === 2, 'passive kindleAura: only the first unit burns');
+  ok(s9.log.some((l) => l.includes('First Ember kindles')), 'kindleAura writes a combat log line');
+  const s9b = freshDuel(3, 8);
+  endTurn(s9b);
+  ok(s9b.sides[0].life === LIFE_START, 'kindleAura with an empty board burns nothing');
 }
 
 // ---- campaign, draft, save/load, score ----
@@ -366,7 +464,12 @@ function aiVsAi(seed, tierA, tierB, rivalIndex) {
   const done = createCampaign(1);
   done.rivalIndex = 7;
   advanceCampaign(done, state);
-  ok(done.finished === true, 'beating rival 8 finishes the campaign');
+  ok(done.finished === false && done.rivalIndex === 8, 'beating rival 8 advances to the final boss, not the finish');
+  advanceCampaign(done, state);
+  ok(done.finished === true && done.wins === 2, 'beating the 9th rival finishes the campaign');
+  const full = createCampaign(7);
+  for (let i = 0; i < 9; i++) advanceCampaign(full, state);
+  ok(full.finished === true && full.wins === 9 && full.rivalIndex === 9, 'campaign advances through all 9 rivals to completion');
 }
 {
   const state = freshDuel(37);
@@ -377,6 +480,20 @@ function aiVsAi(seed, tierA, tierB, rivalIndex) {
   ok(b.total === 31 * 10 + 5 * 25 + 3 * 30 + 14 * 5 + 170 + 56, 'score breakdown sums correctly (' + b.total + ')');
   ok(['S', 'A', 'B', 'C'].includes(b.rank), 'rank is one of S/A/B/C (' + b.rank + ')');
   ok(runningScore(state, 0) > 0, 'running score is positive mid-duel');
+}
+
+// ---- card gallery roster ----
+{
+  ok(CARD_GALLERY.length === 48, 'gallery lists all 48 cards');
+  ok(CARD_GALLERY.every((e) => e.name && e.element && e.cost >= 1 && e.stats && e.rules), 'every gallery entry has name, element, cost, stats and rules');
+  ok(CARD_GALLERY.every((e) => e.flavor.length > 8), 'every gallery entry carries a flavor line');
+  ok(Object.keys(FLAVOR).length === 48, 'flavor map covers all 48 cards');
+  ok(CARD_GALLERY.filter((e) => e.type === 'spell').every((e) => e.stats.startsWith('Spell:')), 'spell gallery entries name their effect');
+  ok(CARD_GALLERY.filter((e) => e.type === 'unit').every((e) => e.stats.includes('ATK')), 'unit gallery entries show ATK/HP');
+  ok(RIVAL_LADDER.length === 9 && RIVAL_LADDER[8].finalBoss === true, 'gallery ladder lists 9 rivals with a final boss');
+  ok(RIVAL_LADDER.every((r) => r.passiveText && r.taunt), 'every ladder rival lists a passive and a taunt');
+  const sum = gallerySummary();
+  ok(sum.totalCards === 48 && sum.units === 32 && sum.spells === 16 && sum.rivals === 9, 'gallery summary counts match the pool');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
