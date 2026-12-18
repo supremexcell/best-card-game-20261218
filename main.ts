@@ -6,7 +6,7 @@
 // own URL, never from the working directory, and the output
 // directory itself is never deleted — only created and filled.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
@@ -47,10 +47,16 @@ try {
   const bossPresent = (parsed.text ?? '').includes('Aurelia Voss');
   const expectedShots = ['1-cover.jpg', '2-title.jpg', '3-victory.jpg', '4-defeat.jpg'];
   const missingShots = expectedShots.filter((name) => !shotFiles.includes(name));
+  // Weigh each screenshot against the 262,144-byte cap so an
+  // oversize render is caught in the hand-in log, not at submission.
+  const shotSizes = shotFiles.map((name) => ({ name, bytes: statSync(join(outputDir, 'screenshots', name)).size }));
+  const oversizeShots = shotSizes.filter((s) => s.bytes > caps.screenshots.max_bytes);
+  const shotTotal = shotSizes.reduce((sum, s) => sum + s.bytes, 0);
   console.log('EMBERFALL DUELS: dossier.json written (' + dossier.length + ' bytes, ' + shotFiles.length + ' screenshots).');
   console.log('EMBERFALL DUELS: dossier text ' + textBytes + ' bytes (cap 163840), v2 gallery cards referenced ' + galleryCards + ', final boss in text: ' + bossPresent + '.');
-  console.log('EMBERFALL DUELS: screenshots [' + shotFiles.join(', ') + ']' + (missingShots.length ? ' — MISSING: ' + missingShots.join(', ') : ' — full set present.'));
+  console.log('EMBERFALL DUELS: screenshots [' + shotSizes.map((s) => s.name + ' ' + s.bytes + 'B').join(', ') + '], total ' + shotTotal + ' bytes' + (missingShots.length ? ' — MISSING: ' + missingShots.join(', ') : ' — full set present.'));
   if (textBytes > caps.text_max_bytes) console.error('EMBERFALL DUELS: dossier text is over the cap; trim game sources before submitting.');
+  if (oversizeShots.length) console.error('EMBERFALL DUELS: oversize screenshots over 262144 bytes: ' + oversizeShots.map((s) => s.name).join(', ') + '; recompress before submitting.');
   if (missingShots.length) console.error('EMBERFALL DUELS: expected cover/title/victory/defeat screenshots; retake the missing shots before submitting.');
 } catch (err) {
   if (err instanceof DossierError) {
