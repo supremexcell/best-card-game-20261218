@@ -1,10 +1,9 @@
 // cards.js — the EMBERFALL DUELS card pool and rival roster.
-// 48 original cards: 32 units and 16 spells across four elements
+// 40 original cards: 28 units and 12 spells across four elements
 // (Flame, Tide, Stone, Gale). Keywords: Guard, Swift, Pierce,
 // Lifedrain, Thorns, Shield. Spell effects: damage, heal, draw,
-// shieldAll, weaken, burn, buff, sweep, drain, shieldLife, return,
-// rally. Nine campaign rivals with escalating decks, AI tiers and
-// passives, ending with Aurelia Voss, the First Ember.
+// shieldAll, weaken, burn, buff, sweep, drain, shieldLife.
+// Eight campaign rivals with escalating decks, AI tiers and passives.
 
 export const ELEMENTS = {
   flame: { name: 'Flame', color: '#e4572e', deep: '#7a2410', glyph: 'flame' },
@@ -38,7 +37,6 @@ export const CARDS = [
   U('magma-brute', 'Magma Brute', 'flame', 5, 6, 5, [], 'Slow, hot, final.'),
   U('flame-herald', 'Flame Herald', 'flame', 4, 4, 4, ['lifedrain'], 'Lifedrain. Every blow feeds the fire.'),
   U('soot-imp', 'Soot Imp', 'flame', 1, 1, 2, ['thorns'], 'Thorns. Small. Spiteful.'),
-  U('wildfire-colossus', 'Wildfire Colossus', 'flame', 6, 7, 4, ['pierce', 'thorns'], 'Pierce, Thorns. The forest walks, burning.'),
   // ---- Tide units: Lifedrain, Shield, control ----
   U('mist-rogue', 'Mist Rogue', 'tide', 2, 3, 2, ['swift'], 'Swift. Gone before the ripple settles.'),
   U('reef-guardian', 'Reef Guardian', 'tide', 3, 2, 6, ['guard'], 'Guard. The reef does not move.'),
@@ -47,7 +45,6 @@ export const CARDS = [
   U('abyss-leviathan', 'Abyss Leviathan', 'tide', 6, 6, 8, [], 'The deep, standing up.'),
   U('brook-archer', 'Brook Archer', 'tide', 2, 2, 3, ['pierce'], 'Pierce. Water finds the seam.'),
   U('pearl-warden', 'Pearl Warden', 'tide', 4, 3, 5, ['guard', 'shield'], 'Guard, Shield 2. A door of pearl.'),
-  U('tide-oracle', 'Tide Oracle', 'tide', 3, 2, 4, ['lifedrain', 'shield'], 'Lifedrain, Shield 2. She reads the drowning years.'),
   // ---- Stone units: Guard, Shield, Thorns, bulk ----
   U('pebble-golem', 'Pebble Golem', 'stone', 1, 1, 3, ['guard'], 'Guard. Mostly pebble. Entirely in the way.'),
   U('granite-sentry', 'Granite Sentry', 'stone', 3, 2, 6, ['guard', 'shield'], 'Guard, Shield 2. It has one job.'),
@@ -56,7 +53,6 @@ export const CARDS = [
   U('mountain-keeper', 'Mountain Keeper', 'stone', 6, 5, 9, ['guard'], 'Guard. The mountain keeps its own.'),
   U('slate-striker', 'Slate Striker', 'stone', 2, 3, 3, ['shield'], 'Shield 2. Edges first.'),
   U('cave-bruiser', 'Cave Bruiser', 'stone', 5, 5, 6, ['thorns'], 'Thorns. The cave bruises back.'),
-  U('obsidian-warden', 'Obsidian Warden', 'stone', 5, 3, 7, ['guard', 'shield'], 'Guard, Shield 2. Black glass, unbroken.'),
   // ---- Gale units: Swift, Pierce, tempo ----
   U('zephyr-dancer', 'Zephyr Dancer', 'gale', 1, 2, 1, ['swift'], 'Swift. Already behind you.'),
   U('gust-rider', 'Gust Rider', 'gale', 2, 2, 2, ['swift', 'pierce'], 'Swift, Pierce. Rides the seam of the wind.'),
@@ -65,24 +61,19 @@ export const CARDS = [
   U('cloud-warden', 'Cloud Warden', 'gale', 3, 2, 5, ['guard'], 'Guard. A wall made of weather.'),
   U('tempest-drake', 'Tempest Drake', 'gale', 6, 7, 6, ['swift'], 'Swift. The sky, weaponized.'),
   U('breeze-scout', 'Breeze Scout', 'gale', 1, 1, 1, ['swift', 'lifedrain'], 'Swift, Lifedrain. Reports back, refreshed.'),
-  U('cyclone-duelist', 'Cyclone Duelist', 'gale', 3, 3, 3, ['swift', 'lifedrain'], 'Swift, Lifedrain. Every cut comes back as breath.'),
-  // ---- Spells: twelve distinct effects ----
+  // ---- Spells: ten distinct effects ----
   S('kindle-bolt', 'Kindle Bolt', 'flame', 2, 'damage', 3, 'any', 'Deal 3 damage to a unit or a duelist.'),
   S('ember-rain', 'Ember Rain', 'flame', 3, 'sweep', 2, 'none', 'Deal 2 damage to every rival unit.'),
   S('slow-burn', 'Slow Burn', 'flame', 2, 'burn', 2, 'unit', 'A unit burns for 2 at each of its turns, twice.'),
-  S('inferno-surge', 'Inferno Surge', 'flame', 4, 'sweep', 3, 'none', 'Deal 3 damage to every rival unit.'),
   S('tide-mend', 'Tide Mend', 'tide', 2, 'heal', 5, 'none', 'Restore 5 life.'),
   S('deep-current', 'Deep Current', 'tide', 2, 'draw', 2, 'none', 'Draw 2 cards.'),
   S('siphon-wave', 'Siphon Wave', 'tide', 3, 'drain', 3, 'any', 'Deal 3 damage. Restore life equal to it.'),
-  S('undertow', 'Undertow', 'tide', 2, 'return', 0, 'unit', 'Return a rival unit to its owner hand.'),
   S('stone-bulwark', 'Stone Bulwark', 'stone', 2, 'shieldAll', 2, 'none', 'Your units gain Shield 2.'),
   S('earthen-ward', 'Earthen Ward', 'stone', 1, 'shieldLife', 4, 'none', 'Your life gains Shield 4.'),
   S('grinding-weight', 'Grinding Weight', 'stone', 2, 'weaken', 2, 'unit', 'A unit loses 2 ATK (minimum 0).'),
-  S('quake-slam', 'Quake Slam', 'stone', 3, 'damage', 4, 'unit', 'Deal 4 damage to a unit.'),
   S('tailwind', 'Tailwind', 'gale', 2, 'buff', 2, 'unit', 'A unit gains +2/+2.'),
   S('gale-gust', 'Gale Gust', 'gale', 1, 'damage', 2, 'any', 'Deal 2 damage to a unit or a duelist.'),
   S('second-wind', 'Second Wind', 'gale', 3, 'draw', 1, 'none', 'Draw 1 card. Your units gain Swift this turn.'),
-  S('crosswind', 'Crosswind', 'gale', 2, 'rally', 1, 'none', 'Your units gain +1 ATK this turn.'),
 ];
 
 export const CARD_BY_ID = {};
@@ -110,7 +101,6 @@ export const RIVALS = [
   { id: 'r6', name: 'Dario Flint', epithet: 'the Cheap Trick', initials: 'DF', tier: 3, passive: 'cheapSpell', passiveText: 'His first spell each turn costs 1 less Ember.', taunt: 'Every trick was cheaper than yours.', deck: { flame: 5, gale: 4, stone: 2, tide: 1 } },
   { id: 'r7', name: 'Odile Rampart', epithet: 'the Deep Purse', initials: 'OR', tier: 3, passive: 'emberPlus', passiveText: 'Her Ember grows one step ahead of yours.', taunt: 'I simply had more to spend.', deck: { stone: 5, flame: 4, tide: 2, gale: 1 } },
   { id: 'r8', name: 'The Emberfall Warden', epithet: 'keeper of the last fire', initials: 'EW', tier: 3, passive: 'atkPlus', passiveText: 'Units she plays enter with +1 ATK.', taunt: 'The last fire is mine to keep.', deck: { flame: 4, tide: 3, stone: 3, gale: 2 } },
-  { id: 'r9', name: 'Aurelia Voss', epithet: 'the First Ember', initials: 'AV', tier: 3, passive: 'kindleAura', passiveText: 'At the start of her turn, your first unit takes 1 burn damage.', taunt: 'I lit the first fire. I will watch the last one die.', deck: { flame: 3, tide: 3, stone: 3, gale: 3 } },
 ];
 
 // Build a 24-card deck from element weights: two copies of twelve
