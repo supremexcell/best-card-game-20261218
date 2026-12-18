@@ -27,14 +27,6 @@ export function elIcon(el, cls) {
   return '<span class="elicon ' + (cls || '') + '" style="color:' + ELEMENTS[el].color + '">' + ICONS[ELEMENTS[el].glyph] + '</span>';
 }
 
-const KW_ICON = { guard: 'shield', swift: 'wind', pierce: 'sword', lifedrain: 'heart', thorns: 'flame', shield: 'shield' };
-
-export function kwChips(kwList) {
-  if (!kwList.length) return '';
-  return '<span class="kwchips">' + kwList.map((k) =>
-    '<span class="kwchip kw-' + k + '">' + ICONS[KW_ICON[k]] + KEYWORD_TEXT[k] + '</span>').join('') + '</span>';
-}
-
 export function cardHTML(card, opts) {
   const o = opts || {};
   const E = ELEMENTS[card.el];
@@ -48,8 +40,7 @@ export function cardHTML(card, opts) {
     + '<div class="card-el">' + elIcon(card.el) + '</div>'
     + '<div class="card-name">' + card.name + '</div>'
     + '<div class="card-art"><span class="art-glyph">' + ICONS[E.glyph] + '</span><span class="art-rings"></span></div>'
-    + '<div class="card-type">' + E.name + ' ' + (card.type === 'unit' ? 'Unit' : 'Spell') + '</div>'
-    + kwChips(card.kw)
+    + '<div class="card-type">' + E.name + ' ' + (card.type === 'unit' ? 'Unit' : 'Spell') + (kw ? ' — ' + kw : '') + '</div>'
     + '<div class="card-text">' + card.text + '</div>'
     + stats
     + '</div>';
@@ -71,7 +62,7 @@ export function unitHTML(unit, opts) {
     + '<div class="unit-el">' + elIcon(card.el) + '</div>'
     + '<div class="unit-name">' + card.name + '</div>'
     + '<div class="unit-art"><span class="art-glyph">' + ICONS[E.glyph] + '</span></div>'
-    + (kw ? '<div class="unit-kw">' + kwChips(unit.kw) + '</div>' : '<div class="unit-kw dim">—</div>')
+    + (kw ? '<div class="unit-kw">' + kw + '</div>' : '<div class="unit-kw dim">—</div>')
     + '<div class="unit-badges">' + badges.join('') + '</div>'
     + '<div class="card-stats"><span class="stat atk">' + ICONS.sword + '<b>' + unitAtk(unit) + '</b></span><span class="stat hp' + hpCls + '">' + ICONS.heart + '<b>' + unit.hp + '</b></span></div>'
     + '</div>';
@@ -163,7 +154,7 @@ export function renderDuel(state, ui) {
     + '<div class="sidepanel"><div class="logbox"><div class="logtitle">COMBAT LOG</div>' + log + '</div>'
     + hint
     + '<button class="btn gold endturn" data-action="end-turn"' + (state.active !== 0 || ui.busy ? ' disabled' : '') + '>END TURN</button>'
-    + '<div class="keys">1–7 card · Q/W/E lane · Space end · M mute</div></div>'
+    + '<div class="keys">1–7 card · Q/W/E lane · Space · M</div></div>'
     + '</div>'
     + mulligan
     + '</div>';
@@ -181,7 +172,10 @@ function ladderHTML(campaign, mode) {
 }
 
 export function renderTitle(campaign, hasSave) {
-  const showcase = ['wildfire-colossus', 'tide-oracle', 'obsidian-warden', 'cyclone-duelist']
+  // v3: showcase returns to the four v1 faces. The v2 new-card
+  // showcase carried dual-keyword chips that clipped at thumbnail
+  // size; these four read cleanly and still span all elements.
+  const showcase = ['flame-herald', 'foam-rider', 'granite-sentry', 'tempest-drake']
     .map((id) => cardHTML(CARD_BY_ID[id], { cls: 'showcase' })).join('');
   const progress = hasSave && campaign && campaign.rivalIndex > 0
     ? '<button class="btn gold big" data-action="continue">Continue — Rival ' + (Math.min(RIVALS.length, campaign.rivalIndex + 1)) + ' of ' + RIVALS.length + '</button>'
