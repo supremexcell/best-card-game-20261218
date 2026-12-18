@@ -13,7 +13,7 @@ import {
 import { makeRng, seedFromQuery } from './random.js';
 import {
   renderTitle, renderQuickPick, renderHowTo, renderDuel, renderVictory,
-  renderDefeat, floatNumber, burst, flashHit, addTrauma,
+  renderDefeat, renderGallery, floatNumber, burst, flashHit, addTrauma,
 } from './render.js';
 import * as sfx from './audio.js';
 
@@ -54,6 +54,15 @@ function el(id) { return document.getElementById(id); }
 
 function fitStage() {
   const stage = el('stage');
+  if (shot) {
+    // Screenshot staging: pin the stage to the top-left at the exact
+    // width scale so a headless capture crops cleanly to the stage.
+    stage.style.left = '0';
+    stage.style.top = '0';
+    stage.style.transformOrigin = '0 0';
+    stage.style.transform = 'scale(' + (window.innerWidth / 768) + ')';
+    return;
+  }
   const scale = Math.min(window.innerWidth / 768, window.innerHeight / 480);
   stage.style.transform = 'translate(-50%,-50%) scale(' + scale + ')';
 }
@@ -62,6 +71,7 @@ function draw() {
   const host = el('app');
   if (app.screen === 'title') host.innerHTML = renderTitle(app.campaign, !!loadSave());
   else if (app.screen === 'quick') host.innerHTML = renderQuickPick(app.quickRival, app.quickDiff);
+  else if (app.screen === 'gallery') host.innerHTML = renderGallery();
   else if (app.screen === 'howto') host.innerHTML = renderHowTo();
   else if (app.screen === 'duel') host.innerHTML = renderDuel(app.duel, app.ui);
   else if (app.screen === 'victory') host.innerHTML = renderVictory(app.duel, app.draft, app.campaign, app.mode);
@@ -254,6 +264,7 @@ function onAction(action, dataset) {
   if (action === 'campaign') startCampaign(true);
   else if (action === 'continue') { app.campaign = loadSave() || createCampaign(seed); startCampaign(false); }
   else if (action === 'quick') { app.screen = 'quick'; draw(); }
+  else if (action === 'gallery') { app.screen = 'gallery'; draw(); }
   else if (action === 'howto') { app.screen = 'howto'; draw(); }
   else if (action === 'title') { clearTimeout(app.aiTimer); app.screen = 'title'; draw(); }
   else if (action === 'pick-rival') { app.quickRival = parseInt(dataset.index, 10); draw(); }
@@ -360,36 +371,43 @@ window.addEventListener('resize', fitStage);
 // ---- screenshot staging (?shot=cover|title|victory|defeat) ----
 
 function stageCover() {
-  const rival = RIVALS[3];
+  // v2 cover: a fuller, more dramatic mid-duel moment — all three
+  // lanes occupied on both sides, a Flame Resonance banner mid-
+  // sweep, life totals at 9 vs 14, one unit selected with its
+  // target highlighted, and big floating damage over the rival orb.
+  const rival = RIVALS[8];
   const state = createDuel({ seed: 7, rival });
   beginDuel(state);
-  state.round = 5;
-  state.turnCount = 9;
+  state.round = 7;
+  state.turnCount = 13;
   const me = state.sides[0];
   const foe = state.sides[1];
-  me.life = 24;
-  foe.life = 18;
-  me.emberMax = 6;
-  me.ember = 5;
+  me.life = 9;
+  foe.life = 14;
+  me.emberMax = 7;
+  me.ember = 6;
   me.lifeShield = 2;
-  me.hand = ['ash-lancer', 'kindle-bolt', 'granite-sentry', 'mist-rogue', 'tailwind'];
-  foe.hand = ['gust-rider', 'slow-burn', 'sky-lancer', 'gale-gust', 'cloud-warden'];
+  me.hand = ['ash-lancer', 'inferno-surge', 'tide-oracle', 'quake-slam', 'crosswind'];
+  foe.hand = ['gust-rider', 'slow-burn', 'sky-lancer', 'gale-gust', 'undertow', 'cloud-warden'];
   me.lanes[0] = makeUnit('flame-herald', 0);
-  me.lanes[1] = makeUnit('granite-sentry', 0);
-  me.lanes[2] = makeUnit('zephyr-dancer', 0);
+  me.lanes[1] = makeUnit('obsidian-warden', 0);
+  me.lanes[2] = makeUnit('cyclone-duelist', 0);
   me.lanes[0].ready = true;
+  me.lanes[0].tempAtk = 1;
   me.lanes[1].ready = false;
   me.lanes[2].ready = true;
   foe.lanes[0] = makeUnit('storm-herald', 1);
-  foe.lanes[1] = makeUnit('cloud-warden', 1);
+  foe.lanes[1] = makeUnit('pearl-warden', 1);
+  foe.lanes[2] = makeUnit('tempest-drake', 1);
   foe.lanes[0].hp = 2;
-  me.playedByElement = { flame: 1, tide: 0, stone: 2, gale: 0 };
-  me.resonanceDone.stone = true;
-  me.stats = { cardsPlayed: 9, resonances: 2, damageDealt: 12, unitsKilled: 3, spellsCast: 2 };
+  foe.lanes[2].hp = 4;
+  me.playedByElement = { flame: 2, tide: 1, stone: 1, gale: 0 };
+  me.resonanceDone.flame = true;
+  me.stats = { cardsPlayed: 13, resonances: 3, damageDealt: 21, unitsKilled: 4, spellsCast: 3 };
   state.log = [
-    'Stone Resonance: +2 Shield',
-    'You play Granite Sentry',
-    'Flame Herald strikes!',
+    'Flame Resonance: +1 ATK',
+    'You play Cyclone Duelist',
+    'Obsidian Warden holds',
     'Storm Herald at 2 HP',
   ];
   state.events = [];
@@ -398,25 +416,45 @@ function stageCover() {
   app.ui = freshUi();
   app.ui.selectedUnit = 0;
   app.ui.attackTargets = legalAttackTargets(state, 0, 0);
+  app.ui.banner = 'flame';
   app.ui.hint = 'Flame Herald ready — click Storm Herald.';
   app.screen = 'duel';
   draw();
+  // Pin the mid-action damage numbers so the still render keeps
+  // them (the live float animation would expire before capture).
+  const pinFloat = (anchor, text) => {
+    if (!anchor) return;
+    const host = document.getElementById('fxlayer');
+    const stage = document.getElementById('stage');
+    if (!host || !stage) return;
+    const r = anchor.getBoundingClientRect();
+    const sr = stage.getBoundingClientRect();
+    const scale = sr.width / 768;
+    const el = document.createElement('div');
+    el.className = 'floatnum dmg big shotpin';
+    el.textContent = text;
+    el.style.left = ((r.left - sr.left) / scale + r.width / scale / 2 + 26) + 'px';
+    el.style.top = ((r.top - sr.top) / scale - 18) + 'px';
+    host.appendChild(el);
+  };
   setTimeout(() => {
     const u = document.querySelectorAll('.lane')[0]?.querySelector('.foe-slot .unit');
-    floatNumber(u, '-2', 'dmg');
+    pinFloat(u, '-5');
+    pinFloat(document.querySelector('.lifeorb:not(.mine)'), '-6');
+    burst(u, '#ffb347', 18);
   }, 60);
 }
 
 function stageTitle() {
   app.campaign = createCampaign(seed);
-  app.campaign.rivalIndex = 2;
-  app.campaign.wins = 2;
+  app.campaign.rivalIndex = 3;
+  app.campaign.wins = 3;
   app.screen = 'title';
   draw();
 }
 
 function stageVictory() {
-  const state = createDuel({ seed: 11, rival: RIVALS[2] });
+  const state = createDuel({ seed: 11, rival: RIVALS[5] });
   beginDuel(state);
   state.winner = 0;
   state.phase = 'over';
@@ -426,27 +464,28 @@ function stageVictory() {
   app.duel = state;
   app.mode = 'campaign';
   app.campaign = createCampaign(seed);
-  app.campaign.rivalIndex = 2;
-  app.campaign.wins = 3;
-  app.draft = ['magma-brute', 'abyss-leviathan', 'tempest-drake'];
+  app.campaign.rivalIndex = 5;
+  app.campaign.wins = 6;
+  app.campaign.deck.push('magma-brute', 'abyss-leviathan', 'tempest-drake', 'inferno-surge', 'crosswind');
+  app.draft = ['wildfire-colossus', 'tide-oracle', 'obsidian-warden'];
   app.screen = 'victory';
   draw();
 }
 
 function stageDefeat() {
-  const state = createDuel({ seed: 13, rival: RIVALS[4] });
+  const state = createDuel({ seed: 13, rival: RIVALS[8] });
   beginDuel(state);
   state.winner = 1;
   state.phase = 'over';
-  state.turnCount = 27;
+  state.turnCount = 31;
   state.sides[0].life = 0;
-  state.sides[0].stats = { cardsPlayed: 16, resonances: 2, damageDealt: 22, unitsKilled: 4, spellsCast: 5 };
+  state.sides[0].stats = { cardsPlayed: 19, resonances: 4, damageDealt: 27, unitsKilled: 6, spellsCast: 6 };
   app.duel = state;
   app.mode = 'campaign';
   app.campaign = createCampaign(seed);
-  app.campaign.rivalIndex = 4;
-  app.campaign.wins = 4;
-  app.campaign.bestResonance = 3;
+  app.campaign.rivalIndex = 8;
+  app.campaign.wins = 8;
+  app.campaign.bestResonance = 4;
   app.screen = 'defeat';
   draw();
 }
