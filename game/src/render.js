@@ -6,7 +6,6 @@
 
 import { ELEMENTS, CARD_BY_ID, RIVALS, KEYWORD_TEXT } from './cards.js';
 import { unitAtk, runningScore, scoreBreakdown, recentLog, legalAttackTargets } from './duel.js';
-import { CARD_GALLERY, RIVAL_LADDER, gallerySummary } from './gallery.js';
 
 const REDUCED = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -154,7 +153,7 @@ export function renderDuel(state, ui) {
     + '<div class="sidepanel"><div class="logbox"><div class="logtitle">COMBAT LOG</div>' + log + '</div>'
     + hint
     + '<button class="btn gold endturn" data-action="end-turn"' + (state.active !== 0 || ui.busy ? ' disabled' : '') + '>END TURN</button>'
-    + '<div class="keys">1–7 card · Q/W/E lane · Space · M</div></div>'
+    + '<div class="keys">1–7 card · Q/W/E lane · Space end · M mute</div></div>'
     + '</div>'
     + mulligan
     + '</div>';
@@ -165,56 +164,36 @@ function ladderHTML(campaign, mode) {
     const beaten = campaign && i < campaign.rivalIndex;
     const current = campaign && i === campaign.rivalIndex && mode === 'campaign';
     const stars = '★'.repeat(r.tier) + '☆'.repeat(3 - r.tier);
-    return '<div class="rung' + (beaten ? ' beaten' : '') + (current ? ' current' : '') + (i === RIVALS.length - 1 ? ' boss' : '') + '">'
-      + '<span class="portrait sm">' + r.initials + '</span><span class="rungname"><b>' + r.name + (i === RIVALS.length - 1 ? ' ★ FINAL BOSS' : '') + '</b><small>' + r.epithet + '</small></span>'
+    return '<div class="rung' + (beaten ? ' beaten' : '') + (current ? ' current' : '') + '">'
+      + '<span class="portrait sm">' + r.initials + '</span><span class="rungname"><b>' + r.name + '</b><small>' + r.epithet + '</small></span>'
       + '<span class="rungtier">' + stars + '</span>' + (beaten ? '<span class="beatenmark">BEATEN</span>' : '') + '</div>';
   }).join('');
 }
 
 export function renderTitle(campaign, hasSave) {
-  // v3: showcase returns to the four v1 faces. The v2 new-card
-  // showcase carried dual-keyword chips that clipped at thumbnail
-  // size; these four read cleanly and still span all elements.
   const showcase = ['flame-herald', 'foam-rider', 'granite-sentry', 'tempest-drake']
     .map((id) => cardHTML(CARD_BY_ID[id], { cls: 'showcase' })).join('');
   const progress = hasSave && campaign && campaign.rivalIndex > 0
-    ? '<button class="btn gold big" data-action="continue">Continue — Rival ' + (Math.min(RIVALS.length, campaign.rivalIndex + 1)) + ' of ' + RIVALS.length + '</button>'
+    ? '<button class="btn gold big" data-action="continue">Continue — Rival ' + (Math.min(8, campaign.rivalIndex + 1)) + ' of 8</button>'
     : '';
   return '<div class="screen title">'
     + '<div class="title-left">'
     + '<div class="kicker">A CARD BATTLER OF FOUR ELEMENTS</div>'
     + '<h1 class="gametitle">EMBERFALL<br>DUELS</h1>'
-    + '<p class="tagline">48 cards · 4 elements · 3 lanes · 9 rivals.<br>Chain two cards of one element to ignite a Resonance.</p>'
+    + '<p class="tagline">40 cards · 4 elements · 3 lanes · 8 rivals.<br>Chain two cards of one element to ignite a Resonance.</p>'
     + '<div class="btncol">'
     + progress
     + '<button class="btn gold big" data-action="campaign">Campaign</button>'
     + '<button class="btn big" data-action="quick">Quick Duel</button>'
-    + '<button class="btn big" data-action="gallery">Card Gallery</button>'
     + '<button class="btn big" data-action="howto">How to Play</button>'
     + '</div>'
     + '<div class="title-keys">Mouse + keyboard · seed shown in the URL (?seed=N)</div>'
     + '</div>'
     + '<div class="title-right">'
-    + '<div class="laddertitle">THE EMBERFALL LADDER — 9 RIVALS</div>'
+    + '<div class="laddertitle">THE EMBERFALL LADDER — 8 RIVALS</div>'
     + '<div class="ladder">' + ladderHTML(campaign, 'campaign') + '</div>'
     + '<div class="showcase-row">' + showcase + '</div>'
     + '</div>'
-    + '</div>';
-}
-
-export function renderGallery() {
-  const sum = gallerySummary();
-  const sections = ['flame', 'tide', 'stone', 'gale'].map((el) => {
-    const cards = CARD_GALLERY.filter((e) => e.el === el)
-      .map((e) => cardHTML(CARD_BY_ID[e.id], { cls: 'gallerycard' })).join('');
-    return '<div class="gallery-el"><h3 style="color:' + ELEMENTS[el].color + '">' + elIcon(el) + ' ' + ELEMENTS[el].name + ' — 12 cards</h3><div class="gallery-grid">' + cards + '</div></div>';
-  }).join('');
-  const ladder = RIVAL_LADDER.map((r) =>
-    '<div class="gallery-rival"><span class="portrait sm">' + r.initials + '</span><span class="rungname"><b>' + r.rung + '. ' + r.name + (r.finalBoss ? ' — FINAL BOSS' : '') + '</b><small>' + r.epithet + ' · ' + r.tierName + ' · ' + r.passiveText + '</small></span></div>').join('');
-  return '<div class="screen gallery"><h2 class="screentitle">Card Gallery</h2>'
-    + '<p class="sub">' + sum.totalCards + ' cards (' + sum.units + ' units, ' + sum.spells + ' spells) · ' + sum.elements + ' elements · ' + sum.rivals + ' rivals. Scroll to browse the full pool.</p>'
-    + '<div class="gallery-scroll">' + sections + '<div class="gallery-el"><h3 style="color:#ffd97a">The Emberfall Ladder — 9 rivals</h3>' + ladder + '</div></div>'
-    + '<div class="btnrow center"><button class="btn gold big" data-action="title">Back to title</button></div>'
     + '</div>';
 }
 
@@ -243,7 +222,7 @@ export function renderHowTo() {
     + '<p><b>Ember</b> refills each turn and grows +1 per round (max 8). Draw 1 each turn; an empty deck deals escalating fatigue. You may mulligan your opening hand once.</p>'
     + '<p><b>Keywords:</b> Guard steps in from a neighbouring lane · Swift attacks at once · Pierce spills excess damage to life · Lifedrain heals you · Thorns bites attackers for 1 · Shield absorbs damage first. Combat damage is simultaneous.</p>'
     + '<p><b>Resonance:</b> play 2 cards of one element in a turn — Flame +1 ATK, Tide draw 1, Stone Shield 2 on your life, Gale Swift for all.</p>'
-    + '<p><b>Campaign:</b> beat 9 rivals, from Pippa Emberwick to Aurelia Voss, the First Ember; after each win draft 1 of 3 cards into your deck. Lose and the run ends. Quick Duel lets you pick any rival and difficulty. The Card Gallery lists all 48 cards.</p>'
+    + '<p><b>Campaign:</b> beat 8 rivals; after each win draft 1 of 3 cards into your deck. Lose and the run ends. Quick Duel lets you pick any rival and difficulty.</p>'
     + '<p><b>Controls:</b> click a card, then a lane or target. Keys 1–7 pick a card, Q/W/E a lane, Space ends the turn, M mutes.</p>'
     + '</div></div>'
     + '<div class="btnrow center"><button class="btn gold big" data-action="title">Back to title</button></div>'
@@ -258,7 +237,7 @@ export function renderVictory(state, draftIds, campaign, mode) {
     : '<div class="btnrow center"><button class="btn gold big" data-action="title">Back to title</button></div>';
   return '<div class="screen end victory">'
     + '<h1 class="endtitle win">VICTORY</h1>'
-    + '<div class="endline">' + state.rival.name + ' yields the table.' + (mode === 'campaign' && campaign ? ' Rival ' + Math.min(RIVALS.length, campaign.rivalIndex + 1) + ' of ' + RIVALS.length + ' beaten.' : '') + '</div>'
+    + '<div class="endline">' + state.rival.name + ' yields the table.' + (mode === 'campaign' && campaign ? ' Rival ' + Math.min(8, campaign.rivalIndex + 1) + ' of 8 beaten.' : '') + '</div>'
     + '<div class="scoregrid">'
     + '<div><span>Life remaining</span><b>' + b.lifeRemaining + '</b></div>'
     + '<div><span>Turns</span><b>' + b.turns + '</b></div>'
@@ -282,7 +261,7 @@ export function renderDefeat(state, campaign, mode) {
     + '<div class="taunt">“' + state.rival.taunt + '”<span>— ' + state.rival.name + ', ' + state.rival.epithet + '</span></div>'
     + '<div class="progressrow">' + chips + '</div>'
     + '<div class="scoregrid">'
-    + '<div><span>Rivals beaten</span><b>' + beaten + ' / ' + RIVALS.length + '</b></div>'
+    + '<div><span>Rivals beaten</span><b>' + beaten + ' / 8</b></div>'
     + '<div><span>Turns survived</span><b>' + b.turns + '</b></div>'
     + '<div><span>Best Resonances</span><b>' + Math.max(b.resonances, campaign ? campaign.bestResonance : 0) + '</b></div>'
     + '<div><span>Cards played</span><b>' + b.cardsPlayed + '</b></div>'
