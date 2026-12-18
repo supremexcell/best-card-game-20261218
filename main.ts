@@ -52,11 +52,20 @@ try {
   const shotSizes = shotFiles.map((name) => ({ name, bytes: statSync(join(outputDir, 'screenshots', name)).size }));
   const oversizeShots = shotSizes.filter((s) => s.bytes > caps.screenshots.max_bytes);
   const shotTotal = shotSizes.reduce((sum, s) => sum + s.bytes, 0);
+  // v3 renders every screenshot natively at the judge's 768x480
+  // slot (the v2 1280x800 cover downscaled worse in the contact
+  // sheet). Flag a cover that grows past 200,000 bytes: at native
+  // size that means the JPEG quality crept up without buying
+  // legibility, and the headroom under the 262,144 cap is the
+  // safety margin worth keeping.
+  const coverShot = shotSizes.find((s) => s.name === '1-cover.jpg');
+  const coverHeavy = coverShot !== undefined && coverShot.bytes > 200000;
   console.log('EMBERFALL DUELS: dossier.json written (' + dossier.length + ' bytes, ' + shotFiles.length + ' screenshots).');
   console.log('EMBERFALL DUELS: dossier text ' + textBytes + ' bytes (cap 163840), v2 gallery cards referenced ' + galleryCards + ', final boss in text: ' + bossPresent + '.');
   console.log('EMBERFALL DUELS: screenshots [' + shotSizes.map((s) => s.name + ' ' + s.bytes + 'B').join(', ') + '], total ' + shotTotal + ' bytes' + (missingShots.length ? ' — MISSING: ' + missingShots.join(', ') : ' — full set present.'));
   if (textBytes > caps.text_max_bytes) console.error('EMBERFALL DUELS: dossier text is over the cap; trim game sources before submitting.');
   if (oversizeShots.length) console.error('EMBERFALL DUELS: oversize screenshots over 262144 bytes: ' + oversizeShots.map((s) => s.name).join(', ') + '; recompress before submitting.');
+  if (coverHeavy) console.error('EMBERFALL DUELS: cover screenshot is ' + coverShot.bytes + ' bytes at native 768x480; recompress toward the v3 target under 200000 bytes before submitting.');
   if (missingShots.length) console.error('EMBERFALL DUELS: expected cover/title/victory/defeat screenshots; retake the missing shots before submitting.');
 } catch (err) {
   if (err instanceof DossierError) {
